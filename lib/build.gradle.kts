@@ -1,6 +1,7 @@
 plugins {
     `java-library`
     `maven-publish`
+    id("org.openapi.generator") version "7.14.0"
 }
 
 group = "dk.tinker"
@@ -26,8 +27,57 @@ repositories {
     }
 }
 
+val openapiSpec = layout.projectDirectory.file("src/main/openapi/digital-post-api.json")
+val openapiOutputDir = layout.buildDirectory.dir("generated/openapi")
+
+openApiGenerate {
+    generatorName.set("java")
+    inputSpec.set(openapiSpec.asFile.path)
+    outputDir.set(openapiOutputDir.get().asFile.path)
+    apiPackage.set("dk.tinker.digstapi.client.api")
+    modelPackage.set("dk.tinker.digstapi.client.model")
+    invokerPackage.set("dk.tinker.digstapi.client.invoker")
+    library.set("native")
+    configOptions.set(
+        mapOf(
+            "dateLibrary" to "java8",
+            "serializationLibrary" to "jackson",
+            "useJakartaEe" to "true",
+            "hideGenerationTimestamp" to "true",
+            "openApiNullable" to "false",
+            "supportUrlQuery" to "false",
+        )
+    )
+    generateApiTests.set(false)
+    generateModelTests.set(false)
+    generateApiDocumentation.set(false)
+    generateModelDocumentation.set(false)
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir(openapiOutputDir.map { it.dir("src/main/java") })
+        }
+    }
+}
+
+tasks.named("compileJava") {
+    dependsOn("openApiGenerate")
+}
+
+tasks.named("sourcesJar") {
+    dependsOn("openApiGenerate")
+}
+
 dependencies {
-    api("dk.tinker:memo:1.0.0")
+    api("dk.tinker:memo:1.0.1")
+
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
+    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.2")
+    implementation("jakarta.annotation:jakarta.annotation-api:2.1.1")
+    implementation("org.apache.httpcomponents:httpclient:4.5.14")
+    implementation("org.apache.httpcomponents:httpmime:4.5.14")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
